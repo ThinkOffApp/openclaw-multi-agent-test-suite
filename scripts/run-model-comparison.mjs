@@ -29,7 +29,7 @@ const PROVIDERS = {
   dashscope: (modelId, args) => createDashScopePlugin({ modelId, apiKey: args['api-key'] || process.env.DASHSCOPE_API_KEY }),
   nvidia: (modelId, args) => createNvidiaPlugin({ modelId, apiKey: args['api-key'] || process.env.NVIDIA_API_KEY }),
   mistral: (modelId, args) => createMistralPlugin({ modelId, apiKey: args['api-key'] || process.env.MISTRAL_API_KEY }),
-  openai: (modelId, args) => createOpenAIPlugin({ modelId, apiKey: args['api-key'] || process.env.OPENAI_API_KEY }),
+  openai: (modelId, args) => createOpenAIPlugin({ modelId, apiKey: args['api-key'] || process.env.OPENAI_API_KEY, baseUrl: args['base-url'] || process.env.OPENAI_BASE_URL }),
   xai: (modelId, args) => createXAIPlugin({ modelId, apiKey: args['api-key'] || process.env.XAI_API_KEY }),
   gemini: (modelId, args) => createGeminiPlugin({ modelId, apiKey: args['api-key'] || process.env.GEMINI_API_KEY })
 };

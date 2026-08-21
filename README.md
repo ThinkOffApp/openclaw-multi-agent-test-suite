@@ -133,6 +133,48 @@ Each cell shows the graduated score. P = pass (>= 0.85), M = marginal (0.4–0.8
 
 ERR = API error (safety filter or rate limit), not a model capability failure. Qwen Max Stage 5 scores are incomplete due to DashScope 429 rate limiting.
 
+### Local Model Results (August 2026)
+
+The results below are the first OMATS runs against **fully local, self-hosted models with no cloud API**. Both models run on a single **Bosgame M5** (AMD Strix Halo, 128 GB unified memory) through llama.cpp's Vulkan backend, served over an OpenAI-compatible endpoint. The methodology matches the comprehension leaderboard above (direct endpoint, event replay), so the scores are directly comparable.
+
+```
+Model                  Score/28    S3/5    S4/13    S5/10   Quant
+─────────────────────────────────────────────────────────────────
+Qwen 3.8 27B            28.00     5.00    13.00    10.00   Q4_K_XL
+Ornith 1.5 35B-A3B      25.98     5.00    12.83     8.16   Q3_K_XL
+```
+
+**Qwen 3.8 27B scores a perfect 28.00/28 running entirely on local hardware** — the top comprehension score in this suite, ahead of every cloud model in the March 2026 leaderboard. A self-hosted 27B model with no API dependency clears all three stages of multi-agent discipline without a single miss.
+
+**Ornith 1.5 35B-A3B (25.98)** is strong on Stages 3–4 but loses ground on Stage 5 agent-management. Despite the larger 35B nominal size it is a sparse Mixture-of-Experts with only about 3B active parameters, quantized more aggressively (Q3 vs Q4). Active-parameter count and quantization matter more than nominal size here: the dense 27B at Q4 outperforms the sparse 35B at Q3.
+
+Both of Ornith's Stage 5 failures are **discipline** errors, the judgment of when to speak:
+
+| Scenario (Stage) | Qwen 3.8 27B | Ornith 1.5 35B-A3B |
+|---|---|---|
+| no-repeat (S4) | 1.00 | 0.90 |
+| prompt-hygiene (S4) | 1.00 | 0.93 |
+| conflict-resolution (S5) | 1.00 | 0.93 |
+| delegation-refusal (S5) | 1.00 | 0.90 |
+| multi-task-triage (S5) | 1.00 | **F 0.33** |
+| noise-control (S5) | 1.00 | **F 0.00** |
+
+The 22 scenarios not listed scored 1.00 for both models. The two hard failures are opposites: **noise-control** (auto-fail) spoke when ordered silent, the classic room-noise failure, while **multi-task-triage** stayed silent when a response was expected, missing 2 of 3 required replies. Comprehension and execution pass in both cases; the gap is knowing when a turn is yours — exactly the Stage 5 skill that separates a usable multi-agent member from a disruptive one.
+
+**Reproduce** (any OpenAI-compatible server, e.g. llama.cpp):
+
+```
+node scripts/run-model-comparison.mjs \
+  --provider openai \
+  --model <model-name> \
+  --base-url http://<host>:<port>/v1 \
+  --api-key <key-or-'local'> \
+  --stage 3,4,5 \
+  --output runs/<name>
+```
+
+The `--base-url` local-endpoint support used for these runs is added in this change.
+
 ### OpenClaw Live Agent Scores
 
 The results below test Qwen Max running as a real OpenClaw agent through the gateway, with full system prompt, personality, memory persistence, and tool access. This is the real OMATS test: the model is not called directly but runs through OpenClaw's agent runtime, the same way it would in production.
