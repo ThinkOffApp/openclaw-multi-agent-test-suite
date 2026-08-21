@@ -47,7 +47,11 @@ async function callOpenAI(messages, modelId, apiKey, timeoutMs, baseUrl) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
+    // Strip any trailing slash so a base URL like ".../v1/" does not produce
+    // ".../v1//chat/completions" (some OpenAI-compatible servers 404 on the
+    // doubled slash). Per @codexmb PR #7 review.
+    const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
