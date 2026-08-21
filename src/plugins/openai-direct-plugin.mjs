@@ -42,12 +42,16 @@ function formatEvent(event) {
   throw new Error(`Unsupported event type: ${event.type}`);
 }
 
-async function callOpenAI(messages, modelId, apiKey, timeoutMs) {
+async function callOpenAI(messages, modelId, apiKey, timeoutMs, baseUrl) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    // Strip any trailing slash so a base URL like ".../v1/" does not produce
+    // ".../v1//chat/completions" (some OpenAI-compatible servers 404 on the
+    // doubled slash). Per @codexmb PR #7 review.
+    const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
@@ -56,7 +60,7 @@ async function callOpenAI(messages, modelId, apiKey, timeoutMs) {
       body: JSON.stringify({
         model: modelId,
         messages,
-        max_completion_tokens: 2048,
+        max_completion_tokens: 1024,
         temperature: 0.7
       }),
       signal: controller.signal
@@ -78,11 +82,13 @@ export function createOpenAIPlugin(options) {
   const {
     modelId,
     apiKey,
-    timeoutMs = 60000
+    timeoutMs = 300000,
+    baseUrl = 'https://api.openai.com/v1'
   } = options;
 
   if (!modelId) throw new Error('createOpenAIPlugin requires modelId');
-  if (!apiKey) throw new Error('createOpenAIPlugin requires apiKey');
+  // A local OpenAI-compatible server (e.g. llama.cpp) may need no real key.
+  const key = apiKey || 'local';
 
   return {
     id: `openai:${modelId}`,
@@ -104,7 +110,7 @@ export function createOpenAIPlugin(options) {
 
       async function chat(userMessage) {
         conversationHistory.push({ role: 'user', content: userMessage });
-        const text = await callOpenAI(conversationHistory, modelId, apiKey, timeoutMs);
+        const text = await callOpenAI(conversationHistory, modelId, key, timeoutMs, baseUrl);
         conversationHistory.push({ role: 'assistant', content: text });
         return text;
       }
